@@ -28,12 +28,17 @@ import {
 	SectionField,
 	SectionFields,
 } from "@/components/section";
-import { DEFAULTS } from "@/lib/timeline/defaults";
 import {
 	AddTrackCommand,
 	BatchCommand,
 	InsertElementCommand,
 } from "@/lib/commands";
+import {
+	CAPTION_STYLE,
+	buildStyledCaptionElement,
+} from "@/lib/transcription/caption-style";
+import { loadFullFont } from "@/lib/fonts/google-fonts";
+import { SYSTEM_FONTS } from "@/constants/font-constants";
 
 export function Captions() {
 	const [selectedLanguage, setSelectedLanguage] =
@@ -79,6 +84,12 @@ export function Captions() {
 			setProcessingStep("Generating captions...");
 			const captionChunks = buildCaptionChunks({ segments: result.segments });
 
+			if (!SYSTEM_FONTS.has(CAPTION_STYLE.fontFamily)) {
+				await loadFullFont({ family: CAPTION_STYLE.fontFamily });
+			}
+
+			const canvasSize = editor.project.getActive().settings.canvasSize;
+
 			const addTrackCommand = new AddTrackCommand("text", 0);
 			const insertCommands = captionChunks.map(
 				(caption, i) =>
@@ -87,15 +98,11 @@ export function Captions() {
 							mode: "explicit",
 							trackId: addTrackCommand.getTrackId(),
 						},
-						element: {
-							...DEFAULTS.text.element,
-							name: `Caption ${i + 1}`,
-							content: caption.text,
-							duration: caption.duration,
-							startTime: caption.startTime,
-							fontSize: 65,
-							fontWeight: "bold",
-						},
+						element: buildStyledCaptionElement({
+							caption,
+							index: i,
+							canvasSize,
+						}),
 					}),
 			);
 
